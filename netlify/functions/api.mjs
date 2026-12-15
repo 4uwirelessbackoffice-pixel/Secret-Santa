@@ -94,6 +94,11 @@ export default async (req) => {
     if (!done) await db.setJSON("draw", { people, pairs: draw(ids), at: new Date().toISOString() }, { onlyIfNew: true });
   } else if (b.action === "reset") {
     await db.delete("code:" + String(b.empId));
+  } else if (b.action === "resetDraw") {
+    await db.delete("draw");
+  } else if (b.action === "resetAll") {
+    const { blobs } = await db.list({ prefix: "code:" });
+    await Promise.all([...blobs.map((x) => x.key), "draw", "people"].map((k) => db.delete(k)));
   } else if (b.action !== "list") return fail("Unknown action");
 
   const d = await db.get("draw", { type: "json" });

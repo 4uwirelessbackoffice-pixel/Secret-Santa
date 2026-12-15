@@ -3,7 +3,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-body{margin:0;min-height:100vh;background:#123c32;color:#1d2521;font:16px/1.5 "Nunito Sans",sans-serif;padding:24px 16px;transition:background .6s}
+body{margin:0;min-height:100vh;background:#123c32;color:#1d2521;font:16px/1.5 "Nunito Sans",sans-serif;padding:48px 16px 64px;transition:background .6s}
 main{max-width:420px;margin:auto;background:#fff;border-top:10px solid #c0272d;border-radius:14px;padding:24px}
 main.wide{max-width:900px}
 h1{font:700 2rem/1.1 Fraunces,serif;margin:0 0 16px}
@@ -18,8 +18,19 @@ body.f{background:#ff8fc0}body.m{background:#4d9fff}
 @keyframes a{0%{color:var(--a);background:#111}50%{color:#111;background:var(--b)}}
 @media(prefers-reduced-motion:reduce){#who{animation:none;color:var(--a);background:#111}}
 .t{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:8px;text-align:left}
-</style></head><body><main>
-<h1>Office Secret Santa</h1>
+.xmas{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.xmas i{position:absolute;top:-40px;color:#fff;font-style:normal;text-shadow:0 0 3px #456;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(40px,110vh) rotate(360deg)}}
+.lights{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-around;border-top:2px solid #111}
+.lights b{width:12px;height:18px;border-radius:50%;background:#ffd23f;box-shadow:0 0 12px currentColor;color:#ffd23f;animation:tw 1.6s ease-in-out infinite alternate}
+.lights b:nth-child(3n){background:#e8333a;color:#e8333a;animation-delay:.5s}.lights b:nth-child(3n+1){background:#3ddc84;color:#3ddc84;animation-delay:1s}
+@keyframes tw{to{opacity:.35}}
+.sleigh{position:fixed;top:24px;left:-90px;font-size:2rem;pointer-events:none;animation:fly 14s linear infinite}
+@keyframes fly{to{transform:translateX(calc(100vw + 180px))}}
+footer{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));background:#111c;color:#fff;font-size:.8rem;padding:4px 10px;border-radius:6px}
+@media(prefers-reduced-motion:reduce){.xmas,.sleigh{display:none}.lights b{animation:none}}
+</style></head><body><div class="lights" aria-hidden="true"></div><div class="xmas" aria-hidden="true"></div><div class="sleigh" aria-hidden="true">🦌🛷🎅</div><main style="position:relative">
+<h1>🎄 Office Secret Santa 🎁</h1>
 <p id="msg" role="status"></p>
 <section id="login">
 <input id="emp" placeholder="Emp ID" autocomplete="username">
@@ -36,9 +47,15 @@ body.f{background:#ff8fc0}body.m{background:#4d9fff}
 <input id="file" type="file" accept=".xlsx,.xls,.csv">
 <button id="draw">Draw names (permanent)</button>
 <div class="t"><table><thead><tr><th>Emp ID<th>Name<th>Gender<th>Manager<th>Gifting to<th>Access code</tr></thead><tbody id="rows"></tbody></table></div>
+<button id="resetDraw">Reset draw (keeps employees and codes)</button>
+<button id="resetAll">Reset everything</button>
 <button id="out2">Log out</button>
 </section></main>
+<footer>Built by Improve Biz Solutions LLC</footer>
 <script>
+const add=(sel,tag,n,set)=>{for(let i=0;i<n;i++){const e=document.createElement(tag);set(e);document.querySelector(sel).append(e)}};
+add(".lights","b",14,()=>{});
+add(".xmas","i",35,e=>{e.textContent="❄";e.style.cssText=`left:${Math.random()*100}%;font-size:${10+Math.random()*16}px;animation-duration:${7+Math.random()*9}s;animation-delay:-${Math.random()*16}s`});
 const $=id=>document.getElementById(id);let tok="";
 const show=id=>{document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==id);document.querySelector("main").className=id==="admin"?"wide":""};
 async function api(action,data={}){
@@ -49,7 +66,7 @@ async function api(action,data={}){
 const on=(id,fn,ev="click")=>$(id).addEventListener(ev,async e=>{
   e.preventDefault();$("msg").textContent="";e.target.disabled=true;
   try{await fn(e)}catch(x){$("msg").textContent=x.message}
-  e.target.disabled=false;
+  e.target.disabled=e.target.dataset.lock==="1";
 });
 on("reg",async()=>{const j=await api("register",{empId:$("emp").value});$("code").value=j.code;$("msg").textContent="Your access code is "+j.code+". Write it down now, it won't be shown again. Then press Log in."});
 on("enter",async()=>{const j=await api("login",{empId:$("emp").value,code:$("code").value});tok=j.token;$("hello").textContent="Hello, "+j.name;show("me")});
@@ -60,7 +77,7 @@ function table(j){
   $("rows").replaceChildren(...j.rows.map(r=>{const tr=document.createElement("tr");for(const k of["empId","name","gender","manager","to"])tr.insertCell().textContent=r[k];
     const c=tr.insertCell();
     if(r.registered){const b=document.createElement("button");b.textContent="Reset";b.onclick=async()=>{try{table(await api("reset",{empId:r.empId}))}catch(x){$("msg").textContent=x.message}};c.append(b)}else c.textContent="Not registered";return tr}));
-  $("draw").disabled=$("file").disabled=j.drawn;
+  for(const k of["draw","file"]){$(k).disabled=j.drawn;$(k).dataset.lock=j.drawn?"1":""}
   $("msg").textContent=j.rows.length+" employees. "+(j.drawn?"Names are drawn and locked.":"Not drawn yet.");
 }
 on("alog",async()=>{tok=(await api("adminLogin",{password:$("pw").value})).token;show("admin");table(await api("list"))});
@@ -71,5 +88,8 @@ on("file",async e=>{
     return{empId:k.empid,name:k.name||k.fullname,gender:k.gender,manager:k.manager||k.reportingmanager||k.reportingmanagername}});
   e.target.value="";table(await api("upload",{rows}));
 },"change");
-on("draw",async()=>{if($("draw").dataset.ok){table(await api("draw"))}else{$("draw").dataset.ok=1;$("draw").textContent="Click again to confirm. This can't be undone."}});
+const confirmOn=id=>{const b=$(id),label=b.textContent;on(id,async()=>{
+  if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Click again to confirm";setTimeout(()=>{delete b.dataset.ok;b.textContent=label},4000);return}
+  delete b.dataset.ok;b.textContent=label;table(await api(id))})};
+["draw","resetDraw","resetAll"].forEach(confirmOn);
 </script></body></html>
