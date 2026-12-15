@@ -49,7 +49,7 @@ export default async (req) => {
     const key = "code:" + id, hash = (c) => createHmac("sha256", secret).update(id + ":" + c).digest("hex");
     if (b.action === "register") {
       const code = String(randomInt(100000)).padStart(5, "0");
-      const r = await db.setJSON(key, { hash: hash(code), tries: 0 }, { onlyIfNew: true });
+      const r = await db.setJSON(key, { code, hash: hash(code), tries: 0 }, { onlyIfNew: true });
       return r.modified ? reply({ code }) : fail("This Emp ID is already registered. Log in, or ask the admin to reset your code.");
     }
     const found = await db.getWithMetadata(key, { type: "json" });
@@ -58,7 +58,7 @@ export default async (req) => {
     if (a.tries >= 5) return fail("Too many wrong tries. Ask the admin to reset your code.");
     const ok = same(a.hash, hash(String(b.code || "").trim()));
     // Conditional write stops parallel guesses from getting around the 5-try limit.
-    const w = await db.setJSON(key, { hash: a.hash, tries: ok ? 0 : a.tries + 1 }, { onlyIfMatch: found.etag });
+    const w = await db.setJSON(key, { ...a, tries: ok ? 0 : a.tries + 1 }, { onlyIfMatch: found.etag });
     if (!w.modified) return fail("Please try again");
     return ok ? reply({ token: token(id, "emp"), name: me.name }) : fail("Wrong access code");
   }
@@ -104,9 +104,10 @@ export default async (req) => {
   const d = await db.get("draw", { type: "json" });
   const all = d?.people || (await db.get("people", { type: "json" })) || {};
   const registered = new Set((await db.list({ prefix: "code:" })).blobs.map((x) => x.key.slice(5)));
+  const codes = Object.fromEntries(await Promise.all([...registered].map(async (id) => [id, (await db.get("code:" + id, { type: "json" }))?.code])));
   return reply({
     drawn: !!d,
-    rows: Object.entries(all).map(([id, p]) => ({ empId: id, ...p, registered: registered.has(id), to: d ? `${all[d.pairs[id]].name} (${d.pairs[id]})` : "" })),
+    rows: Object.entries(all).map(([id, p]) => ({ empId: id, ...p, registered: registered.has(id), code: codes[id] || "", to: d ? `${all[d.pairs[id]].name} (${d.pairs[id]})` : "" })),
   });
 };
 export const config = { path: "/api" };

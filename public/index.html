@@ -57,6 +57,8 @@ footer a{color:#f7ecd0}footer a:first-of-type{margin-left:auto}
 <section id="login">
 <label for="emp">Employee ID</label><input id="emp" autocomplete="username">
 <label for="code">Access code (5 digits)</label><input id="code" type="password" inputmode="numeric" maxlength="5">
+<div id="codeBox" hidden style="border:2px dashed #9e2f41;border-radius:10px;padding:12px;margin:8px 0">Your access code. Write it down now, it is shown only once.
+<div id="newCode" style="font:700 2.8rem/1.3 monospace;letter-spacing:8px"></div><button id="noted">I've written it down</button></div>
 <button id="enter">Sign in</button>
 <button id="reg">First time? Register</button>
 </section>
@@ -89,7 +91,7 @@ const on=(id,fn,ev="click")=>$(id).addEventListener(ev,async e=>{
   try{await fn(e)}catch(x){$("msg").textContent=x.message}
   e.target.disabled=e.target.dataset.lock==="1";
 });
-on("reg",async()=>{const j=await api("register",{empId:$("emp").value});$("code").value=j.code;$("msg").textContent="Your access code is "+j.code+". Write it down now, it won't be shown again. Then press Log in."});
+on("reg",async()=>{const j=await api("register",{empId:$("emp").value});$("code").value="";$("newCode").textContent=j.code;$("codeBox").hidden=false});
 on("enter",async()=>{const j=await api("login",{empId:$("emp").value,code:$("code").value});tok=j.token;$("hello").textContent="Hello, "+j.name;show("me")});
 on("reveal",async()=>{const j=await api("reveal");document.body.className=j.gender.toLowerCase();$("who").textContent=j.name+" ("+j.empId+")";$("who").hidden=false;$("reveal").hidden=true});
 on("out",()=>location.reload());on("out2",()=>location.reload());
@@ -98,11 +100,12 @@ on("dl",async()=>{const j=await api("list");if(!j.drawn)throw Error("Draw the na
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["Emp ID","Name","Gender","Manager","Gifting to"],...j.rows.map(r=>[r.empId,r.name,r.gender,r.manager,r.to])]),"Draw results");
   XLSX.writeFile(wb,"secret-santa-results.xlsx")});
+on("noted",()=>{$("newCode").textContent="";$("codeBox").hidden=true;$("code").focus()});
 on("pause",()=>{$("pause").textContent=document.body.classList.toggle("paused")?"Play animations":"Pause animations"});
 function table(j){
   $("rows").replaceChildren(...j.rows.map(r=>{const tr=document.createElement("tr");for(const k of["empId","name","gender","manager","to"])tr.insertCell().textContent=r[k];
     const c=tr.insertCell();
-    if(r.registered){const b=document.createElement("button");b.textContent="Reset";b.onclick=async()=>{try{table(await api("reset",{empId:r.empId}))}catch(x){$("msg").textContent=x.message}};c.append(b)}else c.textContent="Not registered";return tr}));
+    if(r.registered){const b=document.createElement("button");b.textContent="Reset";b.onclick=async()=>{try{table(await api("reset",{empId:r.empId}))}catch(x){$("msg").textContent=x.message}};c.append((r.code||"Hidden (reset to see next one)")+" ",b);b.style.width="auto"}else c.textContent="Not registered";return tr}));
   for(const k of["draw","file"]){$(k).disabled=j.drawn;$(k).dataset.lock=j.drawn?"1":""}
   $("msg").textContent=j.rows.length+" employees. "+(j.drawn?"Names are drawn and locked.":"Not drawn yet.");
 }
