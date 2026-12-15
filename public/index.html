@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Office Secret Santa</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+body{margin:0;min-height:100vh;background:#123c32;color:#1d2521;font:16px/1.5 "Nunito Sans",sans-serif;padding:24px 16px;transition:background .6s}
+main{max-width:420px;margin:auto;background:#fff;border-top:10px solid #c0272d;border-radius:14px;padding:24px}
+main.wide{max-width:900px}
+h1{font:700 2rem/1.1 Fraunces,serif;margin:0 0 16px}
+input,button{box-sizing:border-box;width:100%;padding:12px;margin:6px 0;font:inherit;border:1px solid #9aa8a1;border-radius:8px}
+button{background:#c0272d;color:#fff;border:0;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5}
+a{color:#123c32}
+[hidden]{display:none!important}
+body.f{background:#ff8fc0}body.m{background:#4d9fff}
+#who{font:700 2.4rem/1.2 Fraunces,serif;text-align:center;padding:28px 10px;border-radius:12px;animation:a 1s steps(1) infinite}
+.f #who{--a:#4a0d67;--b:#fff}.m #who{--a:#ffe14d;--b:#fff}
+@keyframes a{0%{color:var(--a);background:#111}50%{color:#111;background:var(--b)}}
+@media(prefers-reduced-motion:reduce){#who{animation:none;color:var(--a);background:#111}}
+.t{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:8px;text-align:left}
+</style></head><body><main>
+<h1>Office Secret Santa</h1>
+<p id="msg" role="status"></p>
+<section id="login">
+<input id="emp" placeholder="Emp ID" autocomplete="username">
+<input id="code" inputmode="numeric" maxlength="5" placeholder="5-digit access code">
+<button id="enter">Log in</button>
+<p>First time here? Enter your Emp ID, then:</p>
+<button id="reg">Generate my access code</button>
+<p><a href="#" id="toAdmin">Admin login</a></p>
+</section>
+<section id="me" hidden><p id="hello"></p><button id="reveal">Unveil who I'm gifting</button><div id="who" hidden></div><button id="out">Log out</button></section>
+<section id="adminLogin" hidden><input id="pw" type="password" placeholder="Admin password"><button id="alog">Log in as admin</button></section>
+<section id="admin" hidden>
+<p>Upload Excel or CSV with columns: EmpID, Name, Gender (M/F), Manager</p>
+<input id="file" type="file" accept=".xlsx,.xls,.csv">
+<button id="draw">Draw names (permanent)</button>
+<div class="t"><table><thead><tr><th>Emp ID<th>Name<th>Gender<th>Manager<th>Gifting to<th>Access code</tr></thead><tbody id="rows"></tbody></table></div>
+<button id="out2">Log out</button>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);let tok="";
+const show=id=>{document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==id);document.querySelector("main").className=id==="admin"?"wide":""};
+async function api(action,data={}){
+  const r=await fetch("/api",{method:"POST",headers:{authorization:"Bearer "+tok},body:JSON.stringify({action,...data})});
+  const j=await r.json().catch(()=>({error:"Server error. Try again."}));
+  if(!r.ok)throw Error(j.error);return j;
+}
+const on=(id,fn,ev="click")=>$(id).addEventListener(ev,async e=>{
+  e.preventDefault();$("msg").textContent="";e.target.disabled=true;
+  try{await fn(e)}catch(x){$("msg").textContent=x.message}
+  e.target.disabled=false;
+});
+on("reg",async()=>{const j=await api("register",{empId:$("emp").value});$("code").value=j.code;$("msg").textContent="Your access code is "+j.code+". Write it down now, it won't be shown again. Then press Log in."});
+on("enter",async()=>{const j=await api("login",{empId:$("emp").value,code:$("code").value});tok=j.token;$("hello").textContent="Hello, "+j.name;show("me")});
+on("reveal",async()=>{const j=await api("reveal");document.body.className=j.gender.toLowerCase();$("who").textContent=j.name+" ("+j.empId+")";$("who").hidden=false;$("reveal").hidden=true});
+on("out",()=>location.reload());on("out2",()=>location.reload());
+on("toAdmin",()=>show("adminLogin"));
+function table(j){
+  $("rows").replaceChildren(...j.rows.map(r=>{const tr=document.createElement("tr");for(const k of["empId","name","gender","manager","to"])tr.insertCell().textContent=r[k];
+    const c=tr.insertCell();
+    if(r.registered){const b=document.createElement("button");b.textContent="Reset";b.onclick=async()=>{try{table(await api("reset",{empId:r.empId}))}catch(x){$("msg").textContent=x.message}};c.append(b)}else c.textContent="Not registered";return tr}));
+  $("draw").disabled=$("file").disabled=j.drawn;
+  $("msg").textContent=j.rows.length+" employees. "+(j.drawn?"Names are drawn and locked.":"Not drawn yet.");
+}
+on("alog",async()=>{tok=(await api("adminLogin",{password:$("pw").value})).token;show("admin");table(await api("list"))});
+on("file",async e=>{
+  const wb=XLSX.read(await e.target.files[0].arrayBuffer(),{raw:true});
+  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""}).map(o=>{
+    const k=Object.fromEntries(Object.entries(o).map(([a,v])=>[a.toLowerCase().replace(/[^a-z]/g,""),v]));
+    return{empId:k.empid,name:k.name||k.fullname,gender:k.gender,manager:k.manager||k.reportingmanager||k.reportingmanagername}});
+  e.target.value="";table(await api("upload",{rows}));
+},"change");
+on("draw",async()=>{if($("draw").dataset.ok){table(await api("draw"))}else{$("draw").dataset.ok=1;$("draw").textContent="Click again to confirm. This can't be undone."}});
+</script></body></html>
