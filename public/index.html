@@ -29,16 +29,36 @@ body.f{background:#ff8fc0}body.m{background:#4d9fff}
 @keyframes fly{to{transform:translateX(calc(100vw + 180px))}}
 footer{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));background:#111c;color:#fff;font-size:.8rem;padding:4px 10px;border-radius:6px}
 @media(prefers-reduced-motion:reduce){.xmas,.sleigh{display:none}.lights b{animation:none}}
-</style></head><body><div class="lights" aria-hidden="true"></div><div class="xmas" aria-hidden="true"></div><div class="sleigh" aria-hidden="true">🦌🛷🎅</div><main style="position:relative">
-<h1>🎄 Office Secret Santa 🎁</h1>
+body{background:radial-gradient(circle at 20% 0,#1f4438,#0c211d 75%) fixed;padding:16px 16px 24px}
+header,footer,main,main.wide{max-width:1112px;margin:0 auto}
+header,footer{display:flex;align-items:center;gap:14px;color:#f7ecd0}
+header{padding-bottom:16px;border-bottom:1px solid #ffffff22;margin-bottom:40px;font-weight:700}
+header img{margin-left:auto;width:94px}
+.star{border:1px solid #c9a96a;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;color:#f2d08a}
+main,main.wide{display:grid;grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);gap:30px;align-items:start;background:none;border:0;padding:0}
+main.wide{grid-template-columns:minmax(0,1fr)}main.wide .art{display:none}
+.art{width:100%;border-radius:16px}
+.card{background:#fdf7ea;border-radius:16px;padding:32px clamp(20px,5vw,52px);text-align:center}
+h1{color:#173d31;font:700 2.4rem/1.1 Fraunces,serif;margin:8px 0}
+label{display:block;text-align:left;font-weight:700;color:#173d31;margin-top:12px}
+input{background:#fffdf8}button{background:#9e2f41}
+#reg{background:transparent;color:#173d31;border:1px solid #a9a58f}
+footer{position:static;background:none;border-top:1px solid #ffffff22;margin-top:28px;padding:16px 0;font-size:.85rem;border-radius:0;flex-wrap:wrap}
+footer a{color:#f7ecd0}footer a:first-of-type{margin-left:auto}
+.paused .xmas,.paused .sleigh{display:none}.paused .lights b{animation:none}
+@media(max-width:800px){main,main.wide{grid-template-columns:minmax(0,1fr)}header{margin-bottom:20px}}
+</style></head><body><div class="lights" aria-hidden="true"></div><div class="xmas" aria-hidden="true"></div><div class="sleigh" aria-hidden="true">🦌🛷🎅</div><header><span class="star">✶</span>Employee gift exchange <span>| 2026</span><img src="logo.jpg" alt="Improve"></header>
+<main><img class="art" src="santa.jpg" alt="Santa holding a gift. Improve Business Solutions Secret Santa">
+<div class="card">
+<div style="font-size:2rem">🎁</div>
+<h1>Employee sign-in</h1>
+<p>Sign in to draw or reopen your own Secret Santa chit.</p>
 <p id="msg" role="status"></p>
 <section id="login">
-<input id="emp" placeholder="Emp ID" autocomplete="username">
-<input id="code" inputmode="numeric" maxlength="5" placeholder="5-digit access code">
-<button id="enter">Log in</button>
-<p>First time here? Enter your Emp ID, then:</p>
-<button id="reg">Generate my access code</button>
-<p><a href="#" id="toAdmin">Admin login</a></p>
+<label for="emp">Employee ID</label><input id="emp" autocomplete="username">
+<label for="code">Access code (5 digits)</label><input id="code" type="password" inputmode="numeric" maxlength="5">
+<button id="enter">Sign in</button>
+<button id="reg">First time? Register</button>
 </section>
 <section id="me" hidden><p id="hello"></p><button id="reveal">Unveil who I'm gifting</button><div id="who" hidden></div><button id="out">Log out</button></section>
 <section id="adminLogin" hidden><input id="pw" type="password" placeholder="Admin password"><button id="alog">Log in as admin</button></section>
@@ -49,15 +69,16 @@ footer{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px)
 <div class="t"><table><thead><tr><th>Emp ID<th>Name<th>Gender<th>Manager<th>Gifting to<th>Access code</tr></thead><tbody id="rows"></tbody></table></div>
 <button id="resetDraw">Reset draw (keeps employees and codes)</button>
 <button id="resetAll">Reset everything</button>
+<button id="dl">Download draw results (Excel)</button>
 <button id="out2">Log out</button>
-</section></main>
-<footer>Built by Improve Biz Solutions LLC</footer>
+</section></div></main>
+<footer><span>Built by Improve Biz Solutions LLC</span><a href="#" id="pause">Pause animations</a><a href="#" id="toAdmin">Admin login</a></footer>
 <script>
 const add=(sel,tag,n,set)=>{for(let i=0;i<n;i++){const e=document.createElement(tag);set(e);document.querySelector(sel).append(e)}};
 add(".lights","b",14,()=>{});
 add(".xmas","i",35,e=>{e.textContent="❄";e.style.cssText=`left:${Math.random()*100}%;font-size:${10+Math.random()*16}px;animation-duration:${7+Math.random()*9}s;animation-delay:-${Math.random()*16}s`});
 const $=id=>document.getElementById(id);let tok="";
-const show=id=>{document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==id);document.querySelector("main").className=id==="admin"?"wide":""};
+const show=id=>{document.querySelector("h1").textContent={login:"Employee sign-in",me:"Your Secret Santa",adminLogin:"Admin login",admin:"Admin"}[id];document.querySelector(".card p").hidden=id!=="login";document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==id);document.querySelector("main").className=id==="admin"?"wide":""};
 async function api(action,data={}){
   const r=await fetch("/api",{method:"POST",headers:{authorization:"Bearer "+tok},body:JSON.stringify({action,...data})});
   const j=await r.json().catch(()=>({error:"Server error. Try again."}));
@@ -73,6 +94,11 @@ on("enter",async()=>{const j=await api("login",{empId:$("emp").value,code:$("cod
 on("reveal",async()=>{const j=await api("reveal");document.body.className=j.gender.toLowerCase();$("who").textContent=j.name+" ("+j.empId+")";$("who").hidden=false;$("reveal").hidden=true});
 on("out",()=>location.reload());on("out2",()=>location.reload());
 on("toAdmin",()=>show("adminLogin"));
+on("dl",async()=>{const j=await api("list");if(!j.drawn)throw Error("Draw the names first.");
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["Emp ID","Name","Gender","Manager","Gifting to"],...j.rows.map(r=>[r.empId,r.name,r.gender,r.manager,r.to])]),"Draw results");
+  XLSX.writeFile(wb,"secret-santa-results.xlsx")});
+on("pause",()=>{$("pause").textContent=document.body.classList.toggle("paused")?"Play animations":"Pause animations"});
 function table(j){
   $("rows").replaceChildren(...j.rows.map(r=>{const tr=document.createElement("tr");for(const k of["empId","name","gender","manager","to"])tr.insertCell().textContent=r[k];
     const c=tr.insertCell();
